@@ -256,12 +256,15 @@ list('[data-rect]').forEach(b=>b.addEventListener('click',()=>zoom(read('.shot i
 read('#close').addEventListener('click',()=>modal.close());
 enlarge.addEventListener('click',()=>enlarge.setAttribute('aria-pressed',String(area.classList.toggle('big'))));
 modal.addEventListener('click',e=>{if(e.target===modal&&(e.offsetX<0||e.offsetY<0||e.offsetX>modal.clientWidth||e.offsetY>modal.clientHeight))modal.close();});
+const queuedSeek=new WeakMap();
 function cue(tag,sec,scroll){
  const article=read('#video-'+tag),v=read('video',article),menu=read('select',article);
  menu.value=String(sec);
  if(scroll)article.scrollIntoView({block:'center'});
- const seek=()=>{v.currentTime=sec;};
- if(v.readyState>=1)seek();else{v.addEventListener('loadedmetadata',seek,{once:true});if(v.networkState===0)v.load();}
+ const pending=queuedSeek.get(v);
+ if(pending)v.removeEventListener('loadeddata',pending);
+ const seek=()=>{queuedSeek.delete(v);v.currentTime=sec;};
+ if(v.readyState>=2)seek();else{queuedSeek.set(v,seek);v.addEventListener('loadeddata',seek,{once:true});}
  v.play().catch(()=>{});
 }
 list('[data-film]').forEach(b=>b.addEventListener('click',()=>cue(b.dataset.film,Number(b.dataset.time),true)));
